@@ -1,0 +1,246 @@
+-- NOVACORE AutoFish | Made BY JO21CX
+local LP=game:GetService("Players").LocalPlayer
+local RS=game:GetService("RunService")
+local PGui=LP.PlayerGui
+local cfg={fish=false,shake=false,reel=false}
+local stats={cast=0,catch=0}
+local loop=nil
+
+local function click()
+	pcall(function()
+		local vu=cloneref(game:GetService("VirtualUser"))
+		local cam=workspace.CurrentCamera
+		local c=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
+		vu:Button1Down(c,cam.CFrame)
+		task.wait(0.05)
+		vu:Button1Up(c,cam.CFrame)
+	end)
+end
+
+local function hasRod()
+	local ch=LP.Character
+	if not ch then return false end
+	for _,v in pairs(ch:GetChildren()) do
+		if v:IsA("Tool") then
+			local n=v.Name:lower()
+			if n:find("rod") or n:find("fish") then return true end
+		end
+	end
+	return false
+end
+
+local function equipRod()
+	pcall(function()
+		for _,t in pairs(LP.Backpack:GetChildren()) do
+			if t:IsA("Tool") then
+				local n=t.Name:lower()
+				if n:find("rod") or n:find("fish") or n:find("cana") then
+					local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+					if h then h:EquipTool(t) task.wait(0.8) end
+				end
+			end
+		end
+	end)
+end
+
+local function shaking()
+	local s=PGui:FindFirstChild("shakeui",true)
+	return s~=nil and s.Enabled==true
+end
+
+local function reeling()
+	local r=PGui:FindFirstChild("reel",true)
+	return r~=nil and r.Enabled==true
+end
+
+local function caught()
+	local c=PGui:FindFirstChild("catch",true)
+	return c~=nil and c.Visible==true
+end
+
+local function casting()
+	for _,v in pairs(workspace:GetDescendants()) do
+		local n=v.Name:lower()
+		if n:find("bobber") or n:find("hook") or n:find("float") then return true end
+	end
+	return false
+end
+
+local function startFish()
+	if loop then loop:Disconnect() loop=nil end
+	local t=0
+	local last=""
+	loop=RS.Heartbeat:Connect(function(dt)
+		if not cfg.fish then return end
+		pcall(function()
+			if not hasRod() then equipRod() task.wait(1) return end
+			if cfg.shake and shaking() then
+				last="shake"
+				local su=PGui:FindFirstChild("shakeui",true)
+				if su then
+					local ic=su:FindFirstChild("GamepadIcon",true)
+					if ic and ic.Parent then
+						local p=ic.Parent
+						if p:IsA("TextButton") or p:IsA("ImageButton") then
+							p.MouseButton1Click:Fire()
+						else click() end
+					else click() end
+				else click() end
+				task.wait(0.08)
+				return
+			end
+			if cfg.reel and reeling() then
+				last="reel"
+				local rg=PGui:FindFirstChild("reel",true)
+				if rg then
+					local pb=rg:FindFirstChild("playerbar",true)
+					local ff=rg:FindFirstChild("fish",true)
+					if pb and ff then
+						if math.abs(pb.AbsolutePosition.Y-ff.AbsolutePosition.Y)>15 then click() end
+					else click() end
+				else click() end
+				task.wait(0.05)
+				return
+			end
+			if caught() then
+				if last~="caught" then last="caught" stats.catch=stats.catch+1 end
+				task.wait(1.5)
+				return
+			end
+			if casting() then last="wait" task.wait(0.2) return end
+			t=t+dt
+			if t>=1.5 then
+				t=0 last="cast"
+				click()
+				stats.cast=stats.cast+1
+				task.wait(1)
+			end
+		end)
+	end)
+end
+
+local function stopFish()
+	if loop then loop:Disconnect() loop=nil end
+	cfg.fish=false
+end
+
+-- GUI
+local TW=game:GetService("TweenService")
+local RED=Color3.fromRGB(200,40,40)
+local DARK=Color3.fromRGB(30,30,42)
+local GRAY=Color3.fromRGB(55,55,70)
+
+local function buildFischGui(Page)
+	for _,v in pairs(Page:GetChildren()) do v:Destroy() end
+
+	local Title=Instance.new("TextLabel")
+	Title.Parent=Page
+	Title.Size=UDim2.new(1,-10,0,24)
+	Title.Position=UDim2.new(0,6,0,4)
+	Title.BackgroundTransparency=1
+	Title.Text="Fisch Tools"
+	Title.TextColor3=RED
+	Title.Font=Enum.Font.GothamBold
+	Title.TextSize=14
+	Title.TextXAlignment=Enum.TextXAlignment.Left
+
+	local SL=Instance.new("TextLabel")
+	SL.Parent=Page
+	SL.Size=UDim2.new(1,-10,0,14)
+	SL.Position=UDim2.new(0,6,0,30)
+	SL.BackgroundTransparency=1
+	SL.Text="Cast:0 | Catch:0"
+	SL.TextColor3=Color3.fromRGB(130,130,130)
+	SL.Font=Enum.Font.Gotham
+	SL.TextSize=10
+	SL.TextXAlignment=Enum.TextXAlignment.Left
+
+	RS.Heartbeat:Connect(function()
+		pcall(function()
+			SL.Text="Cast:"..stats.cast.." | Catch:"..stats.catch
+		end)
+	end)
+
+	local function toggle(lbl,posY,key,onOn,onOff)
+		local Row=Instance.new("Frame")
+		Row.Parent=Page
+		Row.Size=UDim2.new(1,-12,0,32)
+		Row.Position=UDim2.new(0,6,0,posY)
+		Row.BackgroundColor3=DARK
+		Row.BorderSizePixel=0
+		Instance.new("UICorner",Row).CornerRadius=UDim.new(0,8)
+		local RS2=Instance.new("UIStroke",Row)
+		RS2.Color=GRAY RS2.Thickness=1
+
+		local L=Instance.new("TextLabel")
+		L.Parent=Row
+		L.Size=UDim2.new(0.72,0,1,0)
+		L.Position=UDim2.new(0,10,0,0)
+		L.BackgroundTransparency=1
+		L.Text=lbl
+		L.TextColor3=Color3.fromRGB(210,210,210)
+		L.Font=Enum.Font.Gotham
+		L.TextSize=12
+		L.TextXAlignment=Enum.TextXAlignment.Left
+
+		local Tr=Instance.new("Frame")
+		Tr.Parent=Row
+		Tr.Size=UDim2.new(0,40,0,18)
+		Tr.Position=UDim2.new(1,-48,0.5,-9)
+		Tr.BackgroundColor3=GRAY
+		Tr.BorderSizePixel=0
+		Instance.new("UICorner",Tr).CornerRadius=UDim.new(1,0)
+
+		local Kn=Instance.new("Frame")
+		Kn.Parent=Tr
+		Kn.Size=UDim2.new(0,12,0,12)
+		Kn.Position=UDim2.new(0,3,0.5,-6)
+		Kn.BackgroundColor3=Color3.fromRGB(180,180,180)
+		Kn.BorderSizePixel=0
+		Instance.new("UICorner",Kn).CornerRadius=UDim.new(1,0)
+
+		local st=cfg[key] or false
+		local function apply(val)
+			st=val cfg[key]=val
+			if val then
+				TW:Create(Tr,TweenInfo.new(0.2),{BackgroundColor3=RED}):Play()
+				TW:Create(Kn,TweenInfo.new(0.2),{Position=UDim2.new(0,23,0.5,-6),BackgroundColor3=Color3.new(1,1,1)}):Play()
+				RS2.Color=RED
+				if onOn then pcall(onOn) end
+			else
+				TW:Create(Tr,TweenInfo.new(0.2),{BackgroundColor3=GRAY}):Play()
+				TW:Create(Kn,TweenInfo.new(0.2),{Position=UDim2.new(0,3,0.5,-6),BackgroundColor3=Color3.fromRGB(180,180,180)}):Play()
+				RS2.Color=GRAY
+				if onOff then pcall(onOff) end
+			end
+		end
+		apply(st)
+		local H=Instance.new("TextButton")
+		H.Parent=Row H.Size=UDim2.new(1,0,1,0)
+		H.BackgroundTransparency=1 H.Text="" H.ZIndex=3
+		H.MouseButton1Click:Connect(function() apply(not st) end)
+	end
+
+	toggle("Auto Pescar", 50,"fish",function() startFish() end,function() stopFish() end)
+	toggle("Auto Shake",  88,"shake",nil,nil)
+	toggle("Auto Reel",  126,"reel",nil,nil)
+
+	local Rb=Instance.new("TextButton")
+	Rb.Parent=Page
+	Rb.Size=UDim2.new(1,-12,0,24)
+	Rb.Position=UDim2.new(0,6,1,-30)
+	Rb.BackgroundColor3=DARK
+	Rb.Text="Reset Stats"
+	Rb.TextColor3=Color3.fromRGB(160,160,160)
+	Rb.Font=Enum.Font.Gotham
+	Rb.TextSize=11
+	Rb.BorderSizePixel=0
+	Instance.new("UICorner",Rb).CornerRadius=UDim.new(0,6)
+	local RS3=Instance.new("UIStroke",Rb)
+	RS3.Color=GRAY RS3.Thickness=1
+	Rb.MouseButton1Click:Connect(function()
+		stats.cast=0 stats.catch=0
+	end)
+end
+
+return {buildFischGui=buildFischGui,cfg=cfg,stats=stats,start=startFish,stop=stopFish}
